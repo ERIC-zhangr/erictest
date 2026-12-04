@@ -1,0 +1,18 @@
+---
+title: "CreateIndexEndpointOperationMetadata"
+source: https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/v1/CreateIndexEndpointOperationMetadata?hl=zh-cn
+---
+
+Runtime operation information for `IndexEndpointService.CreateIndexEndpoint`.
+
+Fields
+
+`genericMetadata`
+
+`object (GenericOperationMetadata)`
+
+The operation generic information.
+
+| JSON representation |
+| --- |
+| ``` GenericOperationMetadata ``` |

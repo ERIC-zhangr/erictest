@@ -1,0 +1,196 @@
+# List insights | Microsoft Learn
+
+来源：https://learn.microsoft.com/en-us/azure/foundry/reference/rest/insights-list
+
+Insights
+
+# List insights
+
+ `GET`  `/insights` 
+
+Returns insights in reverse chronological order, with the most recent entries first.
+
+## Header parameters
+
+- `Foundry-Features` `enum`
+
+  A feature flag opt-in required when using preview operations or modifying persisted preview resources.
+
+  `Insights=V1Preview`
+
+## Query parameters
+
+- `type` `string | enum`
+
+  Filter by the type of analysis.
+
+   Any of the following: 
+
+  - `string`
+
+  - `enum`
+
+    `EvaluationRunClusterInsight` `AgentClusterInsight` `EvaluationComparison`
+
+- `evalId` `string`
+
+  Filter by the evaluation ID.
+
+- `runId` `string`
+
+  Filter by the evaluation run ID.
+
+- `agentName` `string`
+
+  Filter by the agent name.
+
+- `includeCoordinates` `boolean`
+
+  Whether to include coordinates for visualization in the response. Defaults to false.
+
+- `api-version` `string` required
+
+  The API version to use for this operation.
+
+## Responses
+
+The request has succeeded.
+
+### Body
+
+`Content-Type: application/json`
+
+- `value` `Insight[]` required
+
+  The Insight items on this page
+
+- `nextLink` `string`
+
+  The link to the next page of items
+
+Client error
+
+### Body
+
+`Content-Type: application/json`
+
+- `error` `OpenAI.Error` required
+
+  - `code` `string | null` required
+
+  - `message` `string` required
+
+  - `param` `string | null`
+
+  - `type` `string`
+
+  - `misalignment` `OpenAI.MisalignmentErrorDetailsResource`
+
+    - `review_target` `string | null`
+
+    - `error_type` `string | enum`
+
+      Any of the following: 
+
+      - `string`
+
+      - `enum`
+
+        `potentially_unintended_data_transfer` `potentially_unintended_data_access` `potentially_unintended_destructive_activity` `other`
+
+    - `detailed_explanation` `string`
+
+      The public explanation for this block.
+
+    - `steer` `OpenAI._MisalignmentSteer`
+
+      - `message` `string` required
+
+        The public continuation instruction.
+
+  - `details` `OpenAI.Error[]`
+
+    Additional errors that contributed to this failure.
+
+  - `additionalInfo` `object`
+
+    Additional structured information about the failure.
+
+  - `debugInfo` `object`
+
+    Diagnostic information supplied by the service for troubleshooting.
+
+Server error
+
+### Body
+
+`Content-Type: application/json`
+
+- `error` `OpenAI.Error` required
+
+  - `code` `string | null` required
+
+  - `message` `string` required
+
+  - `param` `string | null`
+
+  - `type` `string`
+
+  - `misalignment` `OpenAI.MisalignmentErrorDetailsResource`
+
+    - `review_target` `string | null`
+
+    - `error_type` `string | enum`
+
+      Any of the following: 
+
+      - `string`
+
+      - `enum`
+
+        `potentially_unintended_data_transfer` `potentially_unintended_data_access` `potentially_unintended_destructive_activity` `other`
+
+    - `detailed_explanation` `string`
+
+      The public explanation for this block.
+
+    - `steer` `OpenAI._MisalignmentSteer`
+
+      - `message` `string` required
+
+        The public continuation instruction.
+
+  - `details` `OpenAI.Error[]`
+
+    Additional errors that contributed to this failure.
+
+  - `additionalInfo` `object`
+
+    Additional structured information about the failure.
+
+  - `debugInfo` `object`
+
+    Diagnostic information supplied by the service for troubleshooting.
+
+## Request
+
+```
+GET /insights HTTP/1.1
+```
+
+## Response
+
+```
+Status: 200
+Content-Type: application/json
+```
+
+```
+Status: 4XX
+Content-Type: application/json
+```
+
+```
+Status: 5XX
+Content-Type: application/json
+```

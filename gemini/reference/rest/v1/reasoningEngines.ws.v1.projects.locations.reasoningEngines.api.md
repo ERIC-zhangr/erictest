@@ -1,0 +1,12 @@
+---
+title: "REST Resource: reasoningEngines.ws.v1.projects.locations.reasoningEngines.api"
+source: https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/v1/reasoningEngines.ws.v1.projects.locations.reasoningEngines.api?hl=zh-cn
+---
+
+## Resource
+
+There is no persistent data associated with this resource.
+
+| ## Methods |  |
+| --- | --- |
+| ### `bidiInvokeReasoningEngine` | Invokes reasoning engine with arbitrary WebSocket requests for bidi streaming |

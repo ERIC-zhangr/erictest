@@ -30,7 +30,7 @@ def service(tools=False):
 
 class ContractTests(unittest.TestCase):
     def setUp(self):
-        env=patch.dict(os.environ,{"TENANT_ID":"north"},clear=True)
+        env=patch.dict(os.environ,{"TENANT_ID":"north","WORK_CPU_MS":"0","WORK_MEM_MB":"0"},clear=True)
         env.start()
         self.addCleanup(env.stop)
 
@@ -73,6 +73,16 @@ class ContractTests(unittest.TestCase):
         self.assertIn("Action=InvokeTool", captured["url"])
         self.assertTrue(captured["authorization"].startswith("HMAC-SHA256 Credential=ak/"))
         self.assertEqual(obj["spans"][-1]["step"], "sandbox")
+
+    def test_workload_profile_is_attached_to_a_successful_check(self):
+        with patch.dict(os.environ, {"WORK_CPU_MS": "80", "WORK_MEM_MB": "1"}):
+            obj = run({"report": "north-match"})
+        self.assertEqual(obj["resources"]["profile"], "recon-v1")
+        self.assertGreaterEqual(obj["resources"]["runtime"]["cpu_ms_actual"], 70)
+        self.assertEqual(obj["resources"]["runtime"]["mem_mb"], 1)
+        self.assertIn("runtime_cpu", obj["resources"]["list_price_cny"])
+        denied = run({"report": "south-close"})
+        self.assertNotIn("resources", denied)
 
     def test_invoiced_cost(self):
         with tempfile.TemporaryDirectory() as tmp:

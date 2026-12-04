@@ -31,8 +31,17 @@ def calculate(log, invoice):
                         "quantity":str(qty),"net":str(amount),"effective_unit_price":str(amount/qty) if qty else None})
     successes=sum(r["correct"] and r["status"]=="ok" for r in runs)
     total=sum(by_component.values())
+    planned_vcpu_s = Decimal(0)
+    planned_gb_s = Decimal(0)
+    for r in runs:
+        runtime = ((r.get("resources") or {}).get("runtime") or {})
+        if r.get("correct") and r.get("status") == "ok" and runtime:
+            seconds = Decimal(runtime.get("cpu_ms") or 0) / 1000
+            planned_vcpu_s += seconds
+            planned_gb_s += Decimal(runtime.get("mem_mb") or 0) / 1024 * seconds
     return dict(platform=platform,run_id=run_id,arm=arm,currency=rows[0]["currency"],attempts=len(runs),
                 successful_reconciliations=successes,total=total,by_component=by_component,lines=details,
+                planned_runtime_vcpu_seconds=planned_vcpu_s,planned_runtime_gb_seconds=planned_gb_s,
                 cost_per_1000_successes=total*1000/successes if successes else None)
 
 if __name__=="__main__":

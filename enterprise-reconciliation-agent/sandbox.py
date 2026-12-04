@@ -35,16 +35,21 @@ def open_sandbox(trace):
     if not ak or not sk:
         raise SandboxError("missing_credentials")
     region = os.getenv("VOLCENGINE_REGION", "cn-beijing")
-    ttl = int(os.getenv("SANDBOX_TTL", "300"))
-    if not 60 <= ttl <= 86400:
-        raise SandboxError("invalid_ttl")
+    from workload import profile, sandbox_source
+    spec = profile()
+    ttl = spec["sandbox"]["ttl_s"]
+    code = sandbox_source(spec)
     # A new user session makes InvokeTool create a sandbox instance.
     body = json.dumps({
         "ToolId": tool_id,
         "UserSessionId": "recon-" + trace,
         "Ttl": ttl,
         "OperationType": "RunCode",
-        "OperationPayload": json.dumps({"code": "print('ready')", "timeout": 30, "kernel_name": "python3"}, separators=(",", ":")),
+        "OperationPayload": json.dumps({
+            "code": code,
+            "timeout": max(30, spec["sandbox"]["cpu_ms"] // 1000 + 30),
+            "kernel_name": "python3",
+        }, separators=(",", ":")),
     }, separators=(",", ":")).encode()
     host = f"agentkit.{region}.volces.com"
     query = {"Action": "InvokeTool", "Version": "2025-10-30"}
@@ -62,7 +67,7 @@ def open_sandbox(trace):
         method="POST",
     )
     try:
-        with urlopen(request, timeout=60) as response:
+        with urlopen(request, timeout=max(90, spec["sandbox"]["cpu_ms"] // 1000 + 75)) as response:
             payload = json.load(response)
     except HTTPError as exc:
         raw = exc.read().decode("utf-8", "replace")
@@ -78,4 +83,5 @@ def open_sandbox(trace):
     if "Error" in meta:
         raise SandboxError((meta["Error"] or {}).get("Code") or "ApiError")
     result = payload["Result"]
-    return {"session_id": result.get("SessionId"), "user_session_id": result.get("UserSessionId"), "tool_id": tool_id}
+    return {"session_id": result.get("SessionId"), "user_session_id": result.get("UserSessionId"), "tool_id": tool_id,
+            "cpu_ms": spec["sandbox"]["cpu_ms"], "mem_mb": spec["sandbox"]["mem_mb"], "ttl_s": ttl}

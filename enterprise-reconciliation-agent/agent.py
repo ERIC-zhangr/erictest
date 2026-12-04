@@ -5,6 +5,7 @@ import time
 import uuid
 from urllib.request import Request, urlopen
 from sandbox import SandboxError, open_sandbox
+from workload import consume, profile
 
 # Synthetic ERP, ledger and policy fixtures. Amounts are integer CNY cents.
 REPORTS = {
@@ -154,6 +155,10 @@ def run(request):
             result["summary"], result["usage"] = timed("model",lambda:explain(facts))
         else:
             result["summary"] = f"合计 {total/100:.2f} 元，账表差额 {delta/100:.2f} 元。"
+        spec = profile()
+        actual_ms = timed("workload", lambda: consume(spec))
+        spec["runtime"]["cpu_ms_actual"] = actual_ms
+        result["resources"] = spec
         if os.getenv("AGENTKIT_TOOL_ID"):
             try:
                 created = timed("sandbox", lambda: open_sandbox(trace))

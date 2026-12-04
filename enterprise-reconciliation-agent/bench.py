@@ -80,7 +80,8 @@ def main():
             obj=invoke(a.platform,a.endpoint,report,row["attempt_id"])
             route = "inline" if a.arm=="inline" else "mcp"
             row.update(correct=verify(report,obj) and obj["route"]==route,status=obj["status"],
-                       trace_id=obj["trace_id"],spans=obj["spans"],usage=obj.get("usage"))
+                       trace_id=obj["trace_id"],spans=obj["spans"],usage=obj.get("usage"),
+                       resources=obj.get("resources"))
         except Exception as exc:
             row.update(correct=False,status="error",error=type(exc).__name__)
             if isinstance(exc,HTTPError):

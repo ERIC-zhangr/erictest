@@ -1,0 +1,64 @@
+import io
+import json
+import os
+import tempfile
+import threading
+import unittest
+from contextlib import contextmanager
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+from urllib.request import Request, urlopen
+from agent import encode, run
+from bench import invoke, verify
+from costs import calculate
+from server import Handler
+
+@contextmanager
+def service(tools=False):
+    server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
+    server.tools_mode=tools
+    thread=threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+class ContractTests(unittest.TestCase):
+    def setUp(self):
+        env=patch.dict(os.environ,{"TENANT_ID":"north"},clear=True)
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_protocols_and_decisions(self):
+        with service() as root:
+            for profile, path in [("alibaba","/ag-ui/agent"),("volcano","/invoke"),("google","/api/reasoning_engine"),
+                                  ("microsoft","/invocations"),("local","/invocations")]:
+                for report in ("north-match","north-mismatch","south-close"):
+                    with self.subTest(profile=profile,report=report):
+                        self.assertTrue(verify(report,invoke(profile,root+path,report)))
+            for path in ("/","/readiness","/ping","/healthz","/health","/liveness"):
+                with urlopen(root+path) as response:
+                    self.assertEqual(response.status,200)
+
+    def test_remote_mcp_and_tenant_guard(self):
+        with service(True) as root, patch.dict(os.environ,{"TOOL_URL":root+"/mcp","TOOL_TOKEN":"test-only"}):
+            obj=run({"report":"north-mismatch"})
+            self.assertTrue(verify("north-mismatch",obj))
+            self.assertEqual([s["step"] for s in obj["spans"]][:3],["mcp_initialize","read_ledger","lookup_policy"])
+            denied=run({"report":"south-close","tenant":"south"})
+            self.assertTrue(verify("south-close",denied))
+            self.assertFalse(denied["spans"])
+
+    def test_invoiced_cost(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log=Path(tmp,"run.jsonl")
+            bill=Path(tmp,"bill.csv")
+            log.write_text("\n".join(json.dumps(dict(platform="test",run_id="r",arm="inline",seq=i,status=s,correct=c))
+                                     for i,(s,c) in enumerate([("ok",True),("error",False),("denied",True)])))
+            bill.write_text("platform,run_id,arm,line_id,component,currency,unit,quantity,net_amount\n"
+                            "test,r,inline,1,gateway,CNY,h,2,1.50\n")
+            self.assertEqual(calculate(log,bill)["cost_per_1000_successes"],1500)

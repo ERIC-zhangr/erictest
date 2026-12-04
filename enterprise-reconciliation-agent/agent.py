@@ -110,14 +110,18 @@ def run(request):
         raise ValueError("report must be a report identifier")
     # One tenant and one entitlement boundary per deployment; never trust caller tenant fields.
     tenant = os.environ["TENANT_ID"]
-    trace = str(uuid.uuid4())
+    try:
+        trace = str(uuid.UUID(str(request.get("attempt_id", ""))))
+    except ValueError:
+        trace = str(uuid.uuid4())
     spans = []
     def timed(name, fn):
         start = time.perf_counter()
         try:
             value = fn()
-        except Exception:
-            spans.append({"step":name,"ms":now_ms(start),"ok":False})
+        except Exception as exc:
+            spans.append({"step":name,"ms":now_ms(start),"ok":False,
+                          "error":type(exc).__name__,"upstream_http":getattr(exc,"code",None)})
             raise
         spans.append({"step":name,"ms":now_ms(start),"ok":True})
         return value

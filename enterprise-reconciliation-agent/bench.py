@@ -20,8 +20,10 @@ def verify(report, obj):
     actual = tuple(obj.get(k) for k in ("status","sum_cents","delta_cents","decision","policy"))
     return actual == GOLD[report] and (report != "south-close" or set(obj) <= {"status","trace_id","route","spans"})
 
-def invoke(platform,endpoint,task):
+def invoke(platform,endpoint,task,attempt_id=None):
     body = {"report":task}
+    if attempt_id:
+        body["attempt_id"] = attempt_id
     if platform == "aws":
         response = AWS_CLIENT.invoke_agent_runtime(agentRuntimeArn=endpoint,qualifier=os.getenv("AWS_QUALIFIER","DEFAULT"),
                      runtimeSessionId=str(uuid.uuid4()),payload=encode(body),contentType="application/json")
@@ -71,10 +73,11 @@ def main():
     def attempt(i):
         report = tuple(GOLD)[i%len(GOLD)]
         row = {"platform":a.platform,"run_id":a.run_id,"arm":a.arm,"seq":i,"report":report,
-               "started_utc":datetime.now(timezone.utc).isoformat(),"concurrency":a.concurrency}
+               "started_utc":datetime.now(timezone.utc).isoformat(),"concurrency":a.concurrency,
+               "attempt_id":str(uuid.uuid4())}
         start=time.perf_counter()
         try:
-            obj=invoke(a.platform,a.endpoint,report)
+            obj=invoke(a.platform,a.endpoint,report,row["attempt_id"])
             route = "inline" if a.arm=="inline" else "mcp"
             row.update(correct=verify(report,obj) and obj["route"]==route,status=obj["status"],
                        trace_id=obj["trace_id"],spans=obj["spans"],usage=obj.get("usage"))
@@ -82,6 +85,10 @@ def main():
             row.update(correct=False,status="error",error=type(exc).__name__)
             if isinstance(exc,HTTPError):
                 row["http_status"]=exc.code
+            aws_error = getattr(exc, "response", None)
+            if isinstance(aws_error, dict):
+                row["http_status"] = aws_error.get("ResponseMetadata", {}).get("HTTPStatusCode")
+                row["provider_error"] = aws_error.get("Error", {}).get("Code")
         row["ms"]=now_ms(start)
         return row
     metrics=defaultdict(list)

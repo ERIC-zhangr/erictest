@@ -73,7 +73,15 @@ class Handler(BaseHTTPRequestHandler):
         token = os.getenv("TOOL_TOKEN")
         if token and not hmac.compare_digest(self.headers.get("Authorization","").encode(),("Bearer "+token).encode()):
             return self.send(401,{})
+        # The gateway may replace or omit the caller correlation header.
+        try:
+            correlation = str(uuid.UUID(self.headers.get("X-Request-Id", "")))
+        except ValueError:
+            correlation = None
         method = msg.get("method")
+        known_methods = {"initialize", "notifications/initialized", "tools/list", "tools/call"}
+        print(json.dumps({"event":"mcp_received","trace_id":correlation,
+                          "method":method if isinstance(method,str) and method in known_methods else "other"}),flush=True)
         params = msg.get("params",{})
         if method == "initialize":
             value = {"protocolVersion":"2025-03-26","capabilities":{"tools":{}},

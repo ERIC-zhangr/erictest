@@ -3,7 +3,7 @@ import os
 import time
 from decimal import Decimal
 
-PROFILE = "recon-v1"
+PROFILE = "recon-v2"
 # List prices from the AgentKit billing table, yuan. Sandbox estimate assumes
 # the template keeps 1 vCPU and 1 GiB for the whole session TTL.
 RATES = {
@@ -21,11 +21,11 @@ def _int(name, default, low, high):
     return min(high, max(low, value))
 
 def profile():
-    runtime_cpu_ms = _int("WORK_CPU_MS", 20000, 0, 120000)
-    runtime_mem_mb = _int("WORK_MEM_MB", 256, 0, 1024)
-    sandbox_cpu_ms = _int("SANDBOX_CPU_MS", 20000, 0, 120000)
-    sandbox_mem_mb = _int("SANDBOX_MEM_MB", 128, 0, 512)
-    sandbox_ttl_s = _int("SANDBOX_TTL", 180, 60, 3600)
+    runtime_cpu_ms = _int("WORK_CPU_MS", 300000, 0, 1800000)
+    runtime_mem_mb = _int("WORK_MEM_MB", 768, 0, 1024)
+    sandbox_cpu_ms = _int("SANDBOX_CPU_MS", 120000, 0, 600000)
+    sandbox_mem_mb = _int("SANDBOX_MEM_MB", 256, 0, 512)
+    sandbox_ttl_s = _int("SANDBOX_TTL", 43200, 60, 86400)
     runtime_vcpu_s = Decimal(runtime_cpu_ms) / 1000
     runtime_gb_s = Decimal(runtime_mem_mb) / 1024 * runtime_vcpu_s
     sandbox_vcpu_s = Decimal(sandbox_ttl_s)

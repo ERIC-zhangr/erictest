@@ -77,7 +77,7 @@ class ContractTests(unittest.TestCase):
     def test_workload_profile_is_attached_to_a_successful_check(self):
         with patch.dict(os.environ, {"WORK_CPU_MS": "80", "WORK_MEM_MB": "1"}):
             obj = run({"report": "north-match"})
-        self.assertEqual(obj["resources"]["profile"], "recon-v1")
+        self.assertEqual(obj["resources"]["profile"], "recon-v2")
         self.assertGreaterEqual(obj["resources"]["runtime"]["cpu_ms_actual"], 70)
         self.assertEqual(obj["resources"]["runtime"]["mem_mb"], 1)
         self.assertIn("runtime_cpu", obj["resources"]["list_price_cny"])

@@ -1,0 +1,8 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+RUN pip install --no-cache-dir azure-ai-agentserver-invocations==1.0.0b5
+COPY agent.py foundry.py ./
+USER 65532:65532
+EXPOSE 8088
+ENTRYPOINT ["python","foundry.py"]

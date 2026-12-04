@@ -1,6 +1,8 @@
-FROM python:3.12-slim
+ARG BASE_IMAGE=python:3.12-slim
+FROM ${BASE_IMAGE}
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-WORKDIR /app
-COPY agent.py server.py ./
-USER 65532:65532
-ENTRYPOINT ["python","server.py"]
+WORKDIR /opt/application
+COPY agent.py sandbox.py server.py run.sh ./
+USER root
+RUN chmod 755 /opt/application/run.sh
+CMD ["/opt/application/run.sh"]

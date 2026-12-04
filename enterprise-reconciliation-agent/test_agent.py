@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
+from io import BytesIO
 from urllib.request import Request, urlopen
 from agent import encode, run
 from bench import invoke, verify
@@ -52,6 +53,26 @@ class ContractTests(unittest.TestCase):
             denied=run({"report":"south-close","tenant":"south"})
             self.assertTrue(verify("south-close",denied))
             self.assertFalse(denied["spans"])
+
+    def test_sandbox_session_is_created_when_configured(self):
+        class Response(BytesIO):
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+        captured = {}
+        def fake_open(request, timeout):
+            captured["url"] = request.full_url
+            captured["authorization"] = request.get_header("Authorization")
+            return Response(json.dumps({"Result": {"SessionId": "s-1", "UserSessionId": "recon-1"}}).encode())
+        with patch.dict(os.environ, {"AGENTKIT_TOOL_ID": "t-1", "VOLCENGINE_ACCESS_KEY": "ak", "VOLCENGINE_SECRET_KEY": "sk"}):
+            with patch("sandbox.urlopen", fake_open):
+                obj = run({"report": "north-match", "attempt_id": "80982c96-c027-46f4-9f4b-9fa6e3702895"})
+        self.assertTrue(verify("north-match", obj))
+        self.assertEqual(obj["sandbox"]["session_id"], "s-1")
+        self.assertIn("Action=InvokeTool", captured["url"])
+        self.assertTrue(captured["authorization"].startswith("HMAC-SHA256 Credential=ak/"))
+        self.assertEqual(obj["spans"][-1]["step"], "sandbox")
 
     def test_invoiced_cost(self):
         with tempfile.TemporaryDirectory() as tmp:

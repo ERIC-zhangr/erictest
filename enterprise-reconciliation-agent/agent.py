@@ -4,6 +4,7 @@ import os
 import time
 import uuid
 from urllib.request import Request, urlopen
+from sandbox import SandboxError, open_sandbox
 
 # Synthetic ERP, ledger and policy fixtures. Amounts are integer CNY cents.
 REPORTS = {
@@ -120,8 +121,11 @@ def run(request):
         try:
             value = fn()
         except Exception as exc:
-            spans.append({"step":name,"ms":now_ms(start),"ok":False,
-                          "error":type(exc).__name__,"upstream_http":getattr(exc,"code",None)})
+            row = {"step":name,"ms":now_ms(start),"ok":False,
+                   "error":type(exc).__name__,"upstream_http":getattr(exc,"code",None)}
+            if isinstance(exc, SandboxError):
+                row["detail"] = str(exc)[:200]
+            spans.append(row)
             raise
         spans.append({"step":name,"ms":now_ms(start),"ok":True})
         return value
@@ -150,6 +154,14 @@ def run(request):
             result["summary"], result["usage"] = timed("model",lambda:explain(facts))
         else:
             result["summary"] = f"合计 {total/100:.2f} 元，账表差额 {delta/100:.2f} 元。"
+        if os.getenv("AGENTKIT_TOOL_ID"):
+            try:
+                created = timed("sandbox", lambda: open_sandbox(trace))
+            except Exception:
+                created = None
+            else:
+                spans[-1]["session_id"] = created["session_id"]
+                result["sandbox"] = created
         return result
     finally:
         try:
